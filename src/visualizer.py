@@ -103,8 +103,8 @@ def plot_cluster_statistics(labels, save_path=None):
     plt.close()
     print(f"Da xuat bieu do thong ke tai: {save_path}")
 
-def export_interactive_map_folium(csv_path, labels, output_html=None, max_points=2500):
-    """Xuat ban do tuong tac HTML su dung Folium va CartoDB."""
+def export_interactive_map_folium(csv_path, labels, output_html=None, max_points=2500, test_points=None, test_preds=None):
+    """Xuat ban do tuong tac HTML su dung Folium va OpenStreetMap, noi bat cac diem du bao moi."""
     try:
         import folium
     except ImportError:
@@ -123,24 +123,25 @@ def export_interactive_map_folium(csv_path, labels, output_html=None, max_points
             lines = [line.decode('utf-8', errors='ignore') for line in resp.readlines()]
         reader = csv.DictReader(lines)
     else:
-        f = open(csv_path, 'r', encoding='utf-8', errors='ignore')
-        reader = csv.DictReader(f)
+        with open(csv_path, 'r', encoding='utf-8', errors='ignore') as f:
+            lines = f.readlines()
+        reader = csv.DictReader(lines)
 
     for i, row in enumerate(reader):
-            if i >= len(labels):
-                break
-            try:
-                lat = float(row.get('latitude', 0))
-                lon = float(row.get('longitude', 0))
-                c_name = row.get('conflict_name', 'Khong ro')
-                year = row.get('year', '')
-                deaths = row.get('best', '0')
-                data_records.append({
-                    'lat': lat, 'lon': lon, 'conflict': c_name,
-                    'year': year, 'deaths': deaths, 'label': labels[i]
-                })
-            except (ValueError, TypeError):
-                continue
+        if i >= len(labels):
+            break
+        try:
+            lat = float(row.get('latitude', 0))
+            lon = float(row.get('longitude', 0))
+            c_name = row.get('conflict_name', 'Khong ro')
+            year = row.get('year', '')
+            deaths = row.get('best', '0')
+            data_records.append({
+                'lat': lat, 'lon': lon, 'conflict': c_name,
+                'year': year, 'deaths': deaths, 'label': labels[i]
+            })
+        except (ValueError, TypeError):
+            continue
 
     if len(data_records) > max_points:
         indices = np.random.RandomState(42).choice(len(data_records), max_points, replace=False)
@@ -178,6 +179,51 @@ def export_interactive_map_folium(csv_path, labels, output_html=None, max_points
             fill_opacity=fill_opacity,
             popup=folium.Popup(popup_content, max_width=250)
         ).add_to(m)
+
+    # Đưa các điểm dự báo mới (predict) lên bản đồ bằng màu tím đậm (#4B0082) nổi bật
+    if test_points is not None and test_preds is not None:
+        for p, pred in zip(test_points, test_preds):
+            lat, lon = float(p[0]), float(p[1])
+            pred_id = int(pred)
+            if pred_id == -1:
+                status_text = "Điểm cá biệt / Vùng an toàn (Nhiễu -1)"
+                badge_bg = "#6c757d"
+            else:
+                status_text = f"Thuộc Điểm nóng Cụm {pred_id}"
+                badge_bg = "#dc3545"
+
+            popup_html = (
+                f"<div style='font-family: Arial, sans-serif; min-width: 210px;'>"
+                f"<div style='background-color: #4B0082; color: white; padding: 5px 8px; font-weight: bold; font-size: 13px; border-radius: 3px; text-align: center;'>"
+                f"★ ĐIỂM DỰ BÁO MỚI (PREDICT)"
+                f"</div>"
+                f"<div style='margin-top: 8px; font-size: 12px; line-height: 1.5;'>"
+                f"<b>Tọa độ địa lý:</b> [{lat:.4f}, {lon:.4f}]<br>"
+                f"<b>Mô hình dự báo:</b> <span style='background-color: {badge_bg}; color: white; padding: 2px 6px; border-radius: 3px; font-weight: bold;'>{status_text}</span>"
+                f"</div>"
+                f"</div>"
+            )
+
+            # 1. Hào quang tròn màu tím đậm tỏa rộng
+            folium.CircleMarker(
+                location=[lat, lon],
+                radius=14,
+                color="#4B0082",
+                weight=3,
+                fill=True,
+                fill_color="#9370DB",
+                fill_opacity=0.6,
+                popup=folium.Popup(popup_html, max_width=320),
+                tooltip=f"★ Điểm dự báo mới: [{lat:.2f}, {lon:.2f}]"
+            ).add_to(m)
+
+            # 2. Cây ghim biểu tượng ngôi sao màu tím đậm (Dark Purple Marker)
+            folium.Marker(
+                location=[lat, lon],
+                popup=folium.Popup(popup_html, max_width=320),
+                tooltip=f"★ Điểm dự báo mới: [{lat:.2f}, {lon:.2f}]",
+                icon=folium.Icon(color="darkpurple", icon="star", prefix="fa")
+            ).add_to(m)
 
     os.makedirs(os.path.dirname(output_html), exist_ok=True)
     m.save(output_html)

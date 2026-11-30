@@ -57,4 +57,4 @@ if __name__ == "__main__":
     coords = load_and_clean_coordinates(data_path)
     coords_rad = np.radians(coords)
     k_dist_rad = compute_k_distance(coords_rad, k=10)
-    plot_k_distance_elbow(k_dist_rad, save_path=output_fig_path)
+    plot_k_distance_elbow(k_dist_rad,chosen_eps_km=20, save_path=output_fig_path)

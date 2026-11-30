@@ -65,15 +65,8 @@ def run_project_pipeline():
     print(f"  * Số sự kiện cá biệt (Noise)      : {n_noise:,} điểm ({noise_ratio:.2f}%)")
     print("-" * 40)
 
-    # 6. Xuất các sản phẩm trực quan hóa
-    print(f"\n[Bước 4] Xuất các biểu đồ trực quan hóa...")
-    plot_spatial_clusters_map(coords_deg, labels, core_indices=model.core_sample_indices_, 
-                              save_path="outputs/figures/cluster_map.png")
-    plot_cluster_statistics(labels, save_path="outputs/figures/cluster_analysis.png")
-    export_interactive_map_folium(data_file, labels, output_html="outputs/maps/conflict_hotspots.html")
-
-    # 7. Thử nghiệm dự báo điểm mới (predict)
-    print(f"\n[Bước 5] Thử nghiệm phương thức predict cho 2 sự kiện mới:")
+    # 6. Thử nghiệm dự báo điểm mới (predict)
+    print(f"\n[Bước 4] Thử nghiệm phương thức predict cho 2 sự kiện mới:")
     test_points_deg = np.array([
         [33.5138, 36.2765],  # Damascus, Syria (vùng chiến sự dày đặc)
         [0.0, -140.0]        # Giữa Thái Bình Dương (vùng không có người)
@@ -82,6 +75,14 @@ def run_project_pipeline():
     preds = model.predict(test_points_rad)
     print(f"  * Điểm Damascus (33.51, 36.28)  -> Dự báo vào Cụm: {preds[0]}")
     print(f"  * Điểm Thái Bình Dương (0, -140) -> Dự báo vào Cụm: {preds[1]} (Nhiễu/An toàn)")
+
+    # 7. Xuất các sản phẩm trực quan hóa
+    print(f"\n[Bước 5] Xuất các biểu đồ trực quan hóa và bản đồ tương tác...")
+    plot_spatial_clusters_map(coords_deg, labels, core_indices=model.core_sample_indices_, 
+                              save_path="outputs/figures/cluster_map.png")
+    plot_cluster_statistics(labels, save_path="outputs/figures/cluster_analysis.png")
+    export_interactive_map_folium(data_file, labels, output_html="outputs/maps/conflict_hotspots.html",
+                                  test_points=test_points_deg, test_preds=preds)
 
     print("\n" + "=" * 65)
     print("       PIPELINE ĐÃ HOÀN TẤT THÀNH CÔNG RỰC RỠ!       ")
